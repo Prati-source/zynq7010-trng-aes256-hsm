@@ -1,15 +1,16 @@
-# Dual-Source Hardware True Random Number Generator (TRNG) on Zynq-7010
+# Dual-Source Hardware TRNG, NIST SP 800-90B Health Monitor & FIPS 180-4 SHA-256 Conditioner on Zynq-7010
 
-A cycle-accurate, physical **True Random Number Generator (TRNG)** implemented on the **Red Pitaya STEMlab 125-14 (`Xilinx Zynq-7010`)**, combining **16 asynchronous odd-length Ring Oscillators** with **14-bit LTC2145 ADC thermal/shot noise** (`125 MHz`, `II = 1`), streamed at **15.63 Mbps** over cyclic Scatter-Gather **AXI DMA** into U-Boot isolated **DDR3** (`mem=480M`) and static `musl` **Rust WebSockets**.
+A timing-closed (`125 MHz`) hardware security root of trust implemented on the **Red Pitaya STEMlab 125-14 (`Xilinx Zynq-7010`)**, combining **16 asynchronous odd-length Ring Oscillators** with **14-bit LTC2145 ADC thermal/shot noise** (`15.63 Mbps` raw), guarded on-chip by bit-serial **NIST SP 800-90B (`RCT` + `APT`) health tests**, and conditioned via a 2-stage pipelined **FIPS 180-4 SHA-256** core into **`7.8125 Mbps` full-entropy (`1.000000 bit/bit`)** digests streamed over cyclic Scatter-Gather **AXI DMA** into U-Boot isolated **DDR3** (`mem=480M`) and static `musl` **Rust WebSockets**.
 
-> **Validation Status:** **Phase 1 (Physical Entropy Source) — COMPLETE & VERIFIED ON SILICON**  
-> Passed both **official NIST C++ compliance suites** on **completely unconditioned raw hardware output**:
-> - **NIST SP 800-90B (`ea_non_iid`):** **`0.9056 – 0.9315 bits/bit`** assessed min-entropy (`0.0095%` bit bias in Hybrid Mode)
-> - **NIST SP 800-22 (`STS 2.1.2`):** **`188 / 188` sub-tests (`15 / 15` statistical categories) PASS** across `100 × 1,000,000`-bit streams (`0` failures)
+**Validation Status:** **Phase 1 (`Raw Physical Entropy`) & Phase 2a (`On-Chip RCT/APT Health Guard + HW SHA-256 Conditioner`) — COMPLETE & VERIFIED ON SILICON**
+> - **Phase 1 (`Unconditioned Raw Silicon`):** **`0.9056 – 0.9315 bits/bit`** (`NIST SP 800-90B ea_non_iid`) & **`188 / 188 PASS`** (`NIST SP 800-22 STS 2.1.2`) at `15.63 Mbps`.
+> - **Phase 2a (`Live HW SHA-256 Conditioned Silicon`):** **`1.000000 bit/bit` (`256 / 256` Full Entropy)** (`NIST SP 800-90B §3.1.5.1.2`), **`188 / 188 PASS`** (`NIST SP 800-22 STS 2.1.2`), and **`0` hard faults** across `> 40.96M` `RCT/APT` windows at **`7.8125 Mbps`**
 
 **Architectural Context:** Built directly on top of my bare-metal [Zynq-7010 Kernel-Bypass Scatter-Gather AXI DMA → Rust WebSocket Telemetry Backbone](https://github.com/Prati-source/zynq7010-kernel-bypass-axi-dma-rust-websocket), reusing the hardware-autonomous 16-descriptor cyclic SG DMA ring (`S_AXI_HP0`), U-Boot isolated DDR3 (`mem=480M`), and static `musl` Rust WebSocket server for zero-drop 15.63 Mbps entropy capture and real-time oscilloscope verification.
 
 ---
+
+# Phase 1 -  Dual-Source Hardware TRNG
 
 ## System Architecture
 
@@ -101,6 +102,11 @@ Evaluated on **`100` sequential bitstreams × `1,000,000` bits** (`100,000,000` 
 Exact `1,000,000`-byte (`8,000,000`-bit) sequential slices from each hardware isolation mode are included in [`samples/`](samples/) (`with matching SHA-256 checksums logged verbatim in reports/official_nist_sp800_90b_report.txt`) so any reviewer can reproduce the official NIST C++ min-entropy assessment directly:
 
 ```bash
+
+# Verify SHA-256 integrity of the Mode 2 sample
+sha256sum samples/mode2_1m.bin
+# Expected: 78c5a488633060faee713fc406ad55bd47fa9c6c40389b110331ab9a50a6e031  samples/mode2_1m.bin
+
 # 1. NIST SP 800-90B Non-IID Min-Entropy Assessment (1,000,000 bytes, 8-bit symbols)
 ./ea_non_iid -v samples/mode0_1m.bin 8   # Raw 16-RO Bank   -> 7.451926 / 8 bits/byte (0.9315 bits/bit)
 ./ea_non_iid -v samples/mode1_1m.bin 8   # Raw 14-Bit ADC   -> 7.324428 / 8 bits/byte (0.9156 bits/bit)
@@ -112,17 +118,81 @@ Exact `1,000,000`-byte (`8,000,000`-bit) sequential slices from each hardware is
 
 ---
 
-## Contact & Collaboration
+# Phase 2a: On-Chip NIST SP 800-90B Health Guard & FIPS 180-4 SHA-256 Conditioner (COMPLETE & VERIFIED ON SILICON)
 
-> **Source Code & Live Hardware Walkthrough:** Complete Verilog/Vitis HLS RTL, Vivado block design, and Rust DMA firmware are available for live code review and end-to-end hardware demonstration during technical interviews or consulting discussions.
-
-📧 **Email:** pramodsb884@gmail.com
-
-## Roadmap: Phase 2 — On-Chip Hardware Encryption Engine (HSM Data Plane)
-
-With the physical entropy source (`NIST SP 800-90B` & `SP 800-22`) verified on silicon, the final phase integrates an **on-chip cryptographic conditioning and authenticated encryption pipeline** directly in the Zynq-7010 Programmable Logic—ensuring session keys are generated, conditioned, and consumed entirely in hardware without ever touching Linux user-space memory:
+Both on-chip conditioning and health-monitoring blocks are now integrated into the `125 MHz` Zynq-7010 PL fabric (`WNS = +0.01 ns`, `TNS = 0 ns`, `0` failing endpoints across `33,437` paths; `48%` LUTs, `38%` FFs) and verified on live silicon:
 
 1. **Continuous Health Tests (`NIST SP 800-90B §4.4`):**
    - On-chip **Repetition Count Test (`RCT`, cutoff `C = 35`)** and **Adaptive Proportion Test (`APT`, window `W = 1024`, cutoff `C = 589`)** with automatic `AXI4-Stream` output gating and `AXI4-Lite` fault registers.
 2. **Vetted Conditioning Component (`NIST SP 800-90B §3.1.5`):**
    - Hardware-pipelined **`SHA-256` (`2:1` compression: `512` raw bits → `256` full-entropy bits)** distilling `0.9056 bits/bit` raw entropy into **`1.000000 bit/bit`** cryptographic keys at `7.8125 Mbps`.
+
+---
+
+## System Architecture
+
+![Architecture](assets/trng_and_sha256.png)
+
+---
+
+### Vivado Post-Implementation Timing & Utilization (`Phase 2a` — `xc7z010clg400-1`)
+
+Full place-and-route verification on the Zynq-7010 (`125.00 MHz`, `WNS = +0.01 ns`, `TNS = 0 ns`, `0` failing endpoints across `33,437` endpoints; `48%` LUTs, `38%` FFs, `96%` BRAM remaining for `Phase 2b`):
+
+![Phase 2a Vivado Implementation Summary](assets/trng_sha256_vivado.png)
+
+---
+
+## Live Silicon Health & NIST Compliance Verification (Conditioned Output)
+
+Evaluations were conducted on a `100 MiB` sequential capture (`mode2_sha256_100mib.bin`, `SHA-256: 59d2b2319a792a58d2db738b520f67a85fbc36bf455837a4dbcbf909dce4737b`) streamed at **`7.8125 Mbps`** from the Zynq-7010 hardware SHA-256 conditioner.
+
+### Reproducing & Verifying the Live Conditioned Sample (`samples/mode2_sha256_1m.bin`)
+
+To verify the `1,000,000`-byte Zynq-7010 sample (`samples/mode2_sha256_1m.bin`), run the following commands:
+
+```bash
+# 1. Verify SHA-256 integrity of the 1,000,000-byte live Zynq-7010 capture
+sha256sum samples/mode2_sha256_1m.bin
+# Expected: 9375ce729b0062a290bc2e769369688619e5e66dc6dd368400f0c9e4b9e2cc00  samples/mode2_sha256_1m.bin
+
+# 2. Re-run official NIST SP 800-90B Non-IID Min-Entropy Assessment
+./ea_non_iid -v samples/mode2_sha256_1m.bin 8
+```
+
+---
+
+### 1. Live Hardware Telemetry & `AXI GPIO` (`0x8500_0000`)
+
+![Live Zynq-7010 Execution & AXI GPIO Telemetry](assets/live_silicon_execution.png)
+
+* **Sustained Conditioned Line Rate:** **`7.8125 Mbps`** (`111,922+` DMA frames / `3.66 GB+`), achieving a `2:1` compression of the `15.625 Mbps` raw stream without stalls.
+* **`0x8500_0000` (`transient_err_cnt`):** **`0x0000001c` (`28` auto-recovered trips)** across `> 40.96M` windows (`~6.8 × 10⁻⁷`, aligning with NIST `α ≈ 10⁻⁶`).
+* **`0x8500_0008` (`hard_fault`):** **`0x00000000` (`0` persistent faults)** with `100%` self-healing recovery and zero consecutive window failures.
+
+### 2. Official `NIST SP 800-90B` Min-Entropy (`ea_non_iid` — Live HW `SHA-256`)
+
+Tested on `1,000,000` consecutive bytes (`SHA-256: 9375ce729b0062a290bc2e769369688619e5e66dc6dd368400f0c9e4b9e2cc00`) via `ea_non_iid`:
+* **Predictor & Estimator Scores:** Bitstring MCV (`0.998402 / 1`), Bitstring Markov (`0.999589 / 1`), MultiMCW (`0.998614 / 1`), Lag Predictor (`0.998927 / 1`), MultiMMC (`0.997985 / 1`), and LZ78Y (`0.998928 / 1`) show minimal predictability or correlation.
+* **Certified Output Entropy:** **`1.000000 bit/bit` (`256 / 256` Full Entropy)**, certified per `NIST SP 800-90B §3.1.5.1.2`.
+
+### 3. Official `NIST SP 800-22` (`STS 2.1.2` — Live HW `SHA-256`)
+
+Evaluated across **`100` sequential bitstreams × `1,000,000` bits** via `sts-2.1.2`:
+* **Overall Result:** **`188 / 188` (`100%`) sub-tests PASS** across all `15` statistical test batteries, with uniformity `P`-values ranging from `0.004981` to `0.996335`.
+* **Full Verbatim Logs:** Available in `reports/live_hw_sha256_sp800_90b_report.txt` and `reports/live_hw_sha256_sp800_22_report.txt`.
+
+
+---
+
+## Roadmap: Phase 2b — On-Chip `AES-256-GCM` Authenticated Encryption (`HSM Data Plane`)
+
+Utilizing remaining Zynq-7010 fabric headroom (`52%` LUTs, `62%` FFs, `96%` BRAM free), the final stage processes the `7.8125 Mbps` full-entropy stream via hardware (`256`-bit `AES` key + `{64-bit TRNG salt, 32-bit monotonic packet counter}` nonce per `NIST SP 800-38D §8.2.2`) to output `[96-bit Nonce || Ciphertext || 128-bit GHASH Tag]` frames via `AXI DMA` without exposing secret keys to Linux user-space.
+
+---
+
+## Contact & Collaboration
+
+> **Source Code & Live Hardware Walkthrough:** Complete Verilog/Vitis HLS RTL, Vivado block design, and Rust DMA firmware are available for live code review and end-to-end hardware demonstration during technical or consulting discussions.
+
+📧 **Email:** pramodsb884@gmail.com
