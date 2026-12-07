@@ -10,14 +10,13 @@ A timing-closed (`125 MHz`) hardware security root of trust implemented on the *
 
 ---
 
-# Phase 1 -  Dual-Source Hardware TRNG
+## Phase 1 -  Dual-Source Hardware TRNG
 
 ## System Architecture
 
 ![Architecture](assets/trng_test.png)
 
 ### Data Transport & Telemetry Backbone (`PL → DDR3 → Rust`)
-* **Zero-Interrupt Cyclic Scatter-Gather DMA:** Uses the `16 × 32 KB` hardware-autonomous cyclic `axi_dma_0` ring and `U-Boot` reserved `DDR3` (`0x1E00_0000 – 0x1FFF_FFFF`, `mem=480M`) documented in [zynq7010-kernel-bypass-axi-dma-rust-websocket](https://github.com/Prati-source/zynq7010-kernel-bypass-axi-dma-rust-websocket).
 * **Static `musl` Rust WebSocket Streamer:** Streams `15.63 Mbps` (`100.00%` of theoretical `125 MHz / 8` line rate) with zero dropped beats to both the live HTML5 oscilloscope (`oscilloscope.html`) and the `100 MiB` NIST capture client.
 
 ---
@@ -120,7 +119,7 @@ sha256sum samples/mode2_1m.bin
 
 # Phase 2a: On-Chip NIST SP 800-90B Health Guard & FIPS 180-4 SHA-256 Conditioner (COMPLETE & VERIFIED ON SILICON)
 
-Both on-chip conditioning and health-monitoring blocks are now integrated into the `125 MHz` Zynq-7010 PL fabric (`WNS = +0.01 ns`, `TNS = 0 ns`, `0` failing endpoints across `33,437` paths; `48%` LUTs, `38%` FFs) and verified on live silicon:
+Both on-chip conditioning and health-monitoring blocks are now integrated into the `125 MHz` Zynq-7010 PL fabric and verified on live silicon:
 
 1. **Continuous Health Tests (`NIST SP 800-90B §4.4`):**
    - On-chip **Repetition Count Test (`RCT`, cutoff `C = 35`)** and **Adaptive Proportion Test (`APT`, window `W = 1024`, cutoff `C = 589`)** with automatic `AXI4-Stream` output gating and `AXI4-Lite` fault registers.
@@ -162,7 +161,7 @@ sha256sum samples/mode2_sha256_1m.bin
 
 ---
 
-### 1. Live Hardware Telemetry & `AXI GPIO` (`0x8500_0000`)
+### 1. Live Hardware Telemetry (`PL → DDR3 → Rust`) & `AXI GPIO` (`0x8500_0000`)
 
 ![Live Zynq-7010 Execution & AXI GPIO Telemetry](assets/live_silicon_execution.png)
 
@@ -182,12 +181,31 @@ Evaluated across **`100` sequential bitstreams × `1,000,000` bits** via `sts-2.
 * **Overall Result:** **`188 / 188` (`100%`) sub-tests PASS** across all `15` statistical test batteries, with uniformity `P`-values ranging from `0.004981` to `0.996335`.
 * **Full Verbatim Logs:** Available in `reports/live_hw_sha256_sp800_90b_report.txt` and `reports/live_hw_sha256_sp800_22_report.txt`.
 
+---
+
+## Unified Silicon Progression: What `Phase 2a` Gained Over `Phase 1`
+
+| Metric | Phase 1: Raw Hybrid (`Mode 2`) | Phase 2a: Live HW `SHA-256` Conditioned | Engineering Gain |
+| :--- | :---: | :---: | :--- |
+| **Assessed `H_original`** | `6.638399 / 8` bits/byte | **`7.314320 / 8` bits/byte** | **`+10.2%`** byte-level min-entropy |
+| **Byte Predictors (`MultiMMC` / `LZ78Y`)** | `6.6384` / `6.6384` | **`7.9072` / `7.9069` bits/byte** | Eliminates local `r = 4` byte correlation |
+| **Certified Output Entropy** | `0.9056 bits/bit` | **`1.000000 bit/bit` (`256 / 256`)** | Full cryptographic entropy (`SP 800-90B §3.1.5.1.2`) |
+| **`NIST SP 800-22` (`STS 2.1.2`)** | `188 / 188 PASS` (`Serial 98/97`, `LinComp 98`) | **`188 / 188 PASS` (`Serial 100/100`, `LinComp 100`)** | `100%` pass on `Serial` & `Linear Complexity` |
+| **On-Chip Fault Guard** | None (offline analysis) | **`RCT (35)` + `APT (589/1024)` + `AXI GPIO`** | `28` auto-recovered outliers, **`0` hard faults** |
 
 ---
 
 ## Roadmap: Phase 2b — On-Chip `AES-256-GCM` Authenticated Encryption (`HSM Data Plane`)
 
 Utilizing remaining Zynq-7010 fabric headroom (`52%` LUTs, `62%` FFs, `96%` BRAM free), the final stage processes the `7.8125 Mbps` full-entropy stream via hardware (`256`-bit `AES` key + `{64-bit TRNG salt, 32-bit monotonic packet counter}` nonce per `NIST SP 800-38D §8.2.2`) to output `[96-bit Nonce || Ciphertext || 128-bit GHASH Tag]` frames via `AXI DMA` without exposing secret keys to Linux user-space.
+
+---
+
+## Repository Layout
+
+* **`assets/`** — Architecture diagrams (`trng_test.png`, `trng_and_sha256.png`), Vivado post-implementation timing/utilization reports (`trng_vivado.png`, `trng_sha256_vivado.png`), live oscilloscope capture (`trng_oscilloscope.png`), and Zynq-7010 SSH execution logs (`live_silicon_execution.png`).
+* **`reports/`** — Verbatim official C/C++ **NIST SP 800-90B** (`official_nist_sp800_90b_report.txt`, `live_hw_sha256_sp800_90b_report.txt`) and **NIST SP 800-22** (`official_nist_sp800_22_report.txt`, `live_hw_sha256_sp800_22_report.txt`) evaluation outputs.
+* **`samples/`** — `SHA-256`-checksummed `1,000,000`-byte sequential hardware captures (`mode0_1m.bin`, `mode1_1m.bin`, `mode2_1m.bin`, and `mode2_sha256_1m.bin`) for independent NIST benchmark reproduction.
 
 ---
 
