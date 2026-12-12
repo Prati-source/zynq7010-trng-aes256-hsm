@@ -90,7 +90,7 @@ Measured via `top` during sustained `160+ Mbps` WebSocket streaming (`~610–955
 
 ## System Architecture
 
-![System Architecture](assets/aes_gsm_256_architecture.png)
+![System Architecture](assets/aes_gcm_256_architecture.png)
 
 ### Wire Packet Format (`32,764 Bytes / 8,191 × u32 Words`)
 
@@ -129,11 +129,11 @@ The repository includes a zero-dependency single-file HTML5 Canvas dual oscillos
 ## Silicon Verification & Vivado Implementation Signoff
 
 ### 1. Live `Zynq-7010` TRNG Key Vault & `100 MiB` Capture Log
-![Live TRNG and Capture Log](assets/aes_gsm_capture_log.png)
+![Live TRNG and Capture Log](assets/aes_gcm_capture_log.png)
 
 
 ### 2. Vivado Implementation & Power Summary (`xc7z010clg400-1`)
-![Vivado Project Summary](assets/aes_gsm_vivado_summary.png)
+![Vivado Project Summary](assets/aes_gcm_vivado_summary.png)
 
 | Resource | Used | Available | Utilization |
 | :--- | :---: | :---: | :---: |
@@ -144,7 +144,7 @@ The repository includes a zero-dependency single-file HTML5 Canvas dual oscillos
 | **`DSP48E1` Slices** | `0` | `80` | **`0%`** *(Reserved for Phase 3 ML-KEM-768)* |
 
 ### 3. Post-Route Design Timing Summary (`125.00 MHz`)
-![Vivado Design Timing Summary](assets/aes_gsm_vivado_timing.png)
+![Vivado Design Timing Summary](assets/aes_gcm_vivado_timing.png)
 
 | Timing Check | Worst Slack | Total Negative Slack | Failing Endpoints | Total Endpoints |
 | :--- | :---: | :---: | :---: | :---: |
@@ -156,7 +156,7 @@ The repository includes a zero-dependency single-file HTML5 Canvas dual oscillos
 
 ## Repository Layout
 
-* **`assets/`** - Architecture diagrams (`trng_test.png`, `trng_and_sha256.png`), Vivado post-implementation timing/utilization reports (`trng_vivado.png`, `trng_sha256_vivado.png`), live oscilloscope capture (`trng_oscilloscope.png`), and Zynq-7010 SSH execution logs (`live_silicon_execution.png`).Also other assets as ( `aes_gsm_256_architecture.png`, `aes_gsm_capture_log.png`, `aes_gsm_vivado_summary.png`, `aes_gsm_vivado_timing.png`, `zynq7010_aes256gcm_demo.mp4`).
+* **`assets/`** - Architecture diagrams (`trng_test.png`, `trng_and_sha256.png`), Vivado post-implementation timing/utilization reports (`trng_vivado.png`, `trng_sha256_vivado.png`), live oscilloscope capture (`trng_oscilloscope.png`), and Zynq-7010 SSH execution logs (`live_silicon_execution.png`).Also other assets as ( `aes_gcm_256_architecture.png`, `aes_gcm_capture_log.png`, `aes_gcm_vivado_summary.png`, `aes_gcm_vivado_timing.png`, `zynq7010_aes256gcm_demo.mp4`).
 * **`reports/`** - Verbatim official C/C++ **NIST SP 800-90B** (`official_nist_sp800_90b_report.txt`, `live_hw_sha256_sp800_90b_report.txt`) and **NIST SP 800-22** (`official_nist_sp800_22_report.txt`, `live_hw_sha256_sp800_22_report.txt` ) evaluation outputs.
 * **`samples/`** - `SHA-256`-checksummed `1,000,000`-byte sequential hardware captures (`mode0_1m.bin`, `mode1_1m.bin`, `mode2_1m.bin`, and `mode2_sha256_1m.bin`) for independent NIST benchmark reproduction.
 * **`web/`** - Html5 Canvas `.html` file with which the oscilllscope view was captured 
