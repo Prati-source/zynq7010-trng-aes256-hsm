@@ -156,8 +156,8 @@ The repository includes a zero-dependency single-file HTML5 Canvas dual oscillos
 
 ## Repository Layout
 
-* **`assets/`** - Architecture diagrams (`trng_test.png`, `trng_and_sha256.png`), Vivado post-implementation timing/utilization reports (`trng_vivado.png`, `trng_sha256_vivado.png`), live oscilloscope capture (`trng_oscilloscope.png`), and Zynq-7010 SSH execution logs (`live_silicon_execution.png`).
-* **`reports/`** - Verbatim official C/C++ **NIST SP 800-90B** (`official_nist_sp800_90b_report.txt`, `live_hw_sha256_sp800_90b_report.txt`) and **NIST SP 800-22** (`official_nist_sp800_22_report.txt`, `live_hw_sha256_sp800_22_report.txt`) evaluation outputs.
+* **`assets/`** - Architecture diagrams (`trng_test.png`, `trng_and_sha256.png`), Vivado post-implementation timing/utilization reports (`trng_vivado.png`, `trng_sha256_vivado.png`), live oscilloscope capture (`trng_oscilloscope.png`), and Zynq-7010 SSH execution logs (`live_silicon_execution.png`).Also other assets as ( `aes_gsm_256_architecture.png`, `aes_gsm_capture_log.png`, `aes_gsm_vivado_summary.png`, `aes_gsm_vivado_timing.png`, `zynq7010_aes256gcm_demo.mp4`).
+* **`reports/`** - Verbatim official C/C++ **NIST SP 800-90B** (`official_nist_sp800_90b_report.txt`, `live_hw_sha256_sp800_90b_report.txt`) and **NIST SP 800-22** (`official_nist_sp800_22_report.txt`, `live_hw_sha256_sp800_22_report.txt` ) evaluation outputs.
 * **`samples/`** - `SHA-256`-checksummed `1,000,000`-byte sequential hardware captures (`mode0_1m.bin`, `mode1_1m.bin`, `mode2_1m.bin`, and `mode2_sha256_1m.bin`) for independent NIST benchmark reproduction.
 * **`web/`** - Html5 Canvas `.html` file with which the oscilllscope view was captured 
 
