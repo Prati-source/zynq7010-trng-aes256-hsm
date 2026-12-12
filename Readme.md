@@ -24,8 +24,8 @@ This project solves that bottleneck directly in silicon on a single, low-cost ch
 
 | Phase | Subsystem | Key Technical Proof | Repository / Docs |
 | :--- | :--- | :--- | :--- |
-| **Phase 1** | **Dual-Source Physical TRNG (16-RO + ADC)** | `0.9056 – 0.9315 bits/bit` min-entropy (**NIST SP 800-90B**) & `188 / 188 PASS` (**SP 800-22**) at `15.63 Mbps`. | [`Dual Source TRNG`](/trng_sha_conditioner.md) |
-| **Phase 2a** | **On-Chip `RCT/APT` Health Guard & `SHA-256`** | `1.000000 bit/bit` (`256 / 256` Full Entropy), `188 / 188 SP 800-22 PASS`, `0` hard faults across `40.96M` windows at `7.8125 Mbps`. | [`Dual Source TRNG + Health Guard`](/trng_sha_conditioner.md) |
+| **Phase 1** | **Dual-Source Physical TRNG (16-RO + ADC)** | `0.9056 – 0.9315 bits/bit` min-entropy (**NIST SP 800-90B**) & `188 / 188 PASS` (**SP 800-22**) at `15.63 Mbps`. | [`Dual Source TRNG`](trng_sha_conditioner.md) |
+| **Phase 2a** | **On-Chip `RCT/APT` Health Guard & `SHA-256`** | `1.000000 bit/bit` (`256 / 256` Full Entropy), `188 / 188 SP 800-22 PASS`, `0` hard faults across `40.96M` windows at `7.8125 Mbps`. | [`Dual Source TRNG + Health Guard`](trng_sha_conditioner.md) |
 | **Phase 2b** *(This Repo)* | **Full `250 Mbps` `AES-256-GCM` RF Pipeline** | Real-time `31.25 MSPS` ADC encryption + `GF(2^128)` `GHASH` + Read-Once Vault (`125.00 MHz`, `1.719 W`), `Rust` DMA & `WebCrypto` scope. | **Current Repository** |
 | **Phase 3** *(Next)* | **`NIST FIPS 203` `ML-KEM-768` (`PQC`)** | On-chip post-quantum key encapsulation utilizing `80 / 80` free `DSP48E1` slices (`eliminating PS key readout`). | *In Design* |
 
@@ -147,3 +147,20 @@ The repository includes a zero-dependency single-file HTML5 Canvas dual oscillos
 | **Setup (`WNS`)** | **`+0.037 ns`** | `0.000 ns` | **`0`** | `40,458` |
 | **Hold (`WHS`)** | **`+0.029 ns`** | `0.000 ns` | **`0`** | `40,378` |
 | **Pulse Width (`WPWS`)** | **`+1.000 ns`** | `0.000 ns` | **`0`** | `16,557` |
+
+---
+
+## Repository Layout
+
+* **`assets/`** - Architecture diagrams (`trng_test.png`, `trng_and_sha256.png`), Vivado post-implementation timing/utilization reports (`trng_vivado.png`, `trng_sha256_vivado.png`), live oscilloscope capture (`trng_oscilloscope.png`), and Zynq-7010 SSH execution logs (`live_silicon_execution.png`).
+* **`reports/`** - Verbatim official C/C++ **NIST SP 800-90B** (`official_nist_sp800_90b_report.txt`, `live_hw_sha256_sp800_90b_report.txt`) and **NIST SP 800-22** (`official_nist_sp800_22_report.txt`, `live_hw_sha256_sp800_22_report.txt`) evaluation outputs.
+* **`samples/`** - `SHA-256`-checksummed `1,000,000`-byte sequential hardware captures (`mode0_1m.bin`, `mode1_1m.bin`, `mode2_1m.bin`, and `mode2_sha256_1m.bin`) for independent NIST benchmark reproduction.
+* **`web/`** - Html5 Canvas `.html` file with which the oscilllscope view was captured 
+
+---
+
+## Contact & Collaboration
+
+> **Source Code & Live Hardware Walkthrough:** Complete Verilog/Vitis HLS RTL, Vivado block design, and Rust DMA firmware are available for live code review and end-to-end hardware demonstration during technical or consulting discussions.
+
+📧 **Email:** pramodsb884@gmail.com
