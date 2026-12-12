@@ -1,3 +1,5 @@
+
+
 # Real-Time 250 Mbps Hardware AES-256-GCM + Physical TRNG Pipeline on Zynq-7010
 
 An end-to-end hardware-software cryptographic RF acquisition and telemetry pipeline engineered from scratch on an **AMD/Xilinx Zynq-7010 (`xc7z010clg400-1`, Red Pitaya STEMlab 125-14)**.
@@ -33,6 +35,8 @@ This project solves that bottleneck directly in silicon on a single, low-cost ch
 ---
 
 ## Live Silicon Demo (`WebCrypto` Dual Oscilloscope)
+
+https://github.com/user-attachments/assets/2fad51a8-c1d0-4b2c-b53c-5c556e95bae0
 
 > **Demo Video:** [`assets/zynq7010_aes256gcm_demo.mp4`](assets/zynq7010_aes256gcm_demo.mp4)  
 > *Note: View 2 plots real-time `8-bit` MSB-quantized ADC samples (`adc_dat_0[13:6]`, `7.8 mV/LSB` at `31.25 MSPS`) decrypted directly in the browser via `WebCrypto`.*
