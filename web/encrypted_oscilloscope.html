@@ -1,0 +1,562 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>Zynq-7010 Real-Time AES-256-GCM Dual Oscilloscope</title>
+        <style>
+            :root {
+                --bg: #0b0f17;
+                --panel: #131a26;
+                --border: #243044;
+                --text: #e2e8f0;
+                --muted: #8b9bb4;
+                --accent: #38bdf8;
+                --green: #22c55e;
+                --red: #ef4444;
+                --amber: #f59e0b;
+            }
+            * {
+                box-sizing: border-box;
+                margin: 0;
+                padding: 0;
+            }
+            body {
+                font-family:
+                    ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
+                    monospace;
+                background: var(--bg);
+                color: var(--text);
+                padding: 16px;
+                display: flex;
+                flex-direction: column;
+                gap: 14px;
+                height: 100vh;
+            }
+            .header {
+                background: var(--panel);
+                border: 1px solid var(--border);
+                border-radius: 8px;
+                padding: 12px 16px;
+                display: flex;
+                flex-wrap: wrap;
+                gap: 12px;
+                align-items: flex-end;
+            }
+            .field {
+                display: flex;
+                flex-direction: column;
+                gap: 4px;
+            }
+            .field.ws {
+                flex: 1 1 240px;
+            }
+            .field.key {
+                flex: 2 1 460px;
+            }
+            label {
+                font-size: 11px;
+                color: var(--muted);
+                text-transform: uppercase;
+                letter-spacing: 0.05em;
+            }
+            input {
+                background: #090d14;
+                border: 1px solid var(--border);
+                color: var(--text);
+                padding: 8px 10px;
+                border-radius: 6px;
+                font-family: inherit;
+                font-size: 13px;
+                outline: none;
+            }
+            input:focus {
+                border-color: var(--accent);
+            }
+            .btn-group {
+                display: flex;
+                gap: 8px;
+            }
+            button {
+                padding: 8px 16px;
+                border-radius: 6px;
+                border: none;
+                font-family: inherit;
+                font-weight: 600;
+                font-size: 13px;
+                cursor: pointer;
+                transition: opacity 0.15s;
+            }
+            button:hover {
+                opacity: 0.9;
+            }
+            #btnConnect {
+                background: var(--green);
+                color: #052e16;
+            }
+            #btnDisconnect {
+                background: var(--red);
+                color: #fff;
+                display: none;
+            }
+            #btnPause {
+                background: var(--border);
+                color: var(--text);
+            }
+
+            .stats-bar {
+                display: grid;
+                grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+                gap: 10px;
+            }
+            .stat-card {
+                background: var(--panel);
+                border: 1px solid var(--border);
+                border-radius: 8px;
+                padding: 10px 12px;
+            }
+            .stat-title {
+                font-size: 11px;
+                color: var(--muted);
+            }
+            .stat-val {
+                font-size: 16px;
+                font-weight: 700;
+                margin-top: 2px;
+                color: var(--accent);
+            }
+            .stat-val.ok {
+                color: var(--green);
+            }
+            .stat-val.err {
+                color: var(--red);
+            }
+
+            .views {
+                flex: 1;
+                display: grid;
+                grid-template-columns: 1fr 1fr;
+                gap: 14px;
+                min-height: 0;
+            }
+            @media (max-width: 960px) {
+                .views {
+                    grid-template-columns: 1fr;
+                }
+            }
+            .scope-card {
+                background: var(--panel);
+                border: 1px solid var(--border);
+                border-radius: 8px;
+                padding: 12px;
+                display: flex;
+                flex-direction: column;
+                min-height: 260px;
+            }
+            .scope-header {
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+                margin-bottom: 8px;
+                font-size: 13px;
+            }
+            .badge {
+                font-size: 11px;
+                padding: 2px 8px;
+                border-radius: 999px;
+                font-weight: 600;
+            }
+            .badge.raw {
+                background: rgba(245, 158, 11, 0.15);
+                color: var(--amber);
+                border: 1px solid rgba(245, 158, 11, 0.35);
+            }
+            .badge.dec {
+                background: rgba(34, 197, 94, 0.15);
+                color: var(--green);
+                border: 1px solid rgba(34, 197, 94, 0.35);
+            }
+            canvas {
+                width: 100%;
+                height: 100%;
+                background: #070a10;
+                border: 1px solid #1b2433;
+                border-radius: 6px;
+                display: block;
+            }
+            .banner {
+                background: rgba(239, 68, 68, 0.15);
+                border: 1px solid var(--red);
+                color: #fecaca;
+                padding: 8px 12px;
+                border-radius: 6px;
+                font-size: 12px;
+                display: none;
+            }
+        </style>
+    </head>
+    <body>
+        <div id="cryptoBanner" class="banner"></div>
+
+        <div class="header">
+            <div class="field ws">
+                <label for="wsUrl">WebSocket Host &amp; Port (e.g. ws://192.168.1.38:9000)</label>
+                <input id="wsUrl" type="text" value="ws://192.168.1.38:9000" placeholder="ws://192.168.1.38:9000" />
+              </div>
+            <div class="field key">
+                <label for="aesKeyHex"
+                    >AES-256 Session Key (64 Hex Chars from Read-Once
+                    Vault)</label
+                >
+                <input
+                    id="aesKeyHex"
+                    type="text"
+                    maxlength="64"
+                    value="31b4237ed2f18c046016cb672ab69ba0f11ccf412d89d9c7c1a0107c5fbf7623"
+                    placeholder="64-character hex AES-256 key..."
+                />
+            </div>
+            <div class="btn-group">
+                <button id="btnConnect">Connect &amp; Decrypt</button>
+                <button id="btnDisconnect">Disconnect</button>
+                <button id="btnPause">Freeze</button>
+            </div>
+        </div>
+
+        <div class="stats-bar">
+            <div class="stat-card">
+                <div class="stat-title">Stream Throughput</div>
+                <div id="statMbps" class="stat-val">0.00 Mbps</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-title">Packet Counter (Nonce)</div>
+                <div id="statPkt" class="stat-val">—</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-title">GHASH Verified Frames</div>
+                <div id="statOk" class="stat-val ok">0</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-title">GHASH Auth Failures</div>
+                <div id="statFail" class="stat-val err">0</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-title">WebCrypto Decrypt Time</div>
+                <div id="statLat" class="stat-val">0.0 µs</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-title">Decrypted Range (i8)</div>
+                <div id="statRange" class="stat-val">—</div>
+            </div>
+        </div>
+
+        <div class="views">
+            <div class="scope-card">
+                <div class="scope-header">
+                    <span
+                        ><strong>View 1:</strong> Raw On-Wire Encrypted
+                        Ciphertext (8-bit)</span
+                    >
+                    <span class="badge raw">AES-256-GCM CIPHERTEXT</span>
+                </div>
+                <canvas id="canvasRaw"></canvas>
+            </div>
+
+            <div class="scope-card">
+                <div class="scope-header">
+                    <span
+                        ><strong>View 2:</strong> Decrypted &amp; GHASH-Verified
+                        ADC Samples (8-bit)</span
+                    >
+                    <span class="badge dec">AUTHENTICATED RF SIGNAL</span>
+                </div>
+                <canvas id="canvasDec"></canvas>
+            </div>
+        </div>
+
+        <script>
+            const FRAME_WORDS = 8191;
+            const FRAME_BYTES = FRAME_WORDS * 4;
+            const PAYLOAD_WORDS = 8184;
+            const PAYLOAD_BYTES = PAYLOAD_WORDS * 4;
+            const DISPLAY_SAMPLES = 1024;
+
+            let ws = null;
+            let cryptoKey = null;
+            let paused = false;
+            let streamBuffer = new Uint8Array(0);
+
+            let okCount = 0;
+            let failCount = 0;
+            let bytesSinceTick = 0;
+            let lastTickTime = performance.now();
+            let latestRawI8 = new Int8Array(DISPLAY_SAMPLES);
+            let latestDecI8 = new Int8Array(DISPLAY_SAMPLES);
+            let lastLatencyUs = 0;
+            let lastPktCnt = "—";
+            let lastRangeStr = "—";
+
+            const banner = document.getElementById("cryptoBanner");
+            if (!window.crypto || !window.crypto.subtle) {
+              banner.style.display = "block";
+              banner.textContent =
+                "WebCrypto (crypto.subtle) requires http://localhost:8080 (run: python -m http.server 8080) or HTTPS.";
+            }
+
+            function normalizeWsUrl(input) {
+              const trimmed = input.trim();
+              if (/^\d+$/.test(trimmed)) return `ws://192.168.1.38:${trimmed}`;
+              if (!/^wss?:\/\//i.test(trimmed)) return `ws://${trimmed}`;
+              return trimmed;
+            }
+
+            function hexToBytes(hex) {
+              const clean = hex.trim().replace(/^0x/i, "");
+              if (!/^[0-9a-fA-F]{64}$/.test(clean)) {
+                throw new Error("AES-256 key must be exactly 64 hexadecimal characters (32 bytes).");
+              }
+              const out = new Uint8Array(32);
+              for (let i = 0; i < 32; i++) {
+                out[i] = parseInt(clean.substr(i * 2, 2), 16);
+              }
+              return out;
+            }
+
+            function findPacketOffset(buf) {
+              if (buf.length < FRAME_BYTES + 12) return 0;
+              const view = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
+              for (let off = 0; off <= 64; off += 4) {
+                if (off + FRAME_BYTES + 12 <= buf.length) {
+                  const c0 = view.getUint32(off + 8, true);
+                  const c1 = view.getUint32(off + FRAME_BYTES + 8, true);
+                  if (((c0 + 1) >>> 0) === c1 && c0 < 0x10000000) {
+                    return off;
+                  }
+                }
+              }
+              return 0;
+            }
+
+            async function processFrame(frameLeBytes) {
+              const t0 = performance.now();
+
+              const srcView = new DataView(frameLeBytes.buffer, frameLeBytes.byteOffset, FRAME_BYTES);
+              const frameBe = new Uint8Array(FRAME_BYTES);
+              const dstView = new DataView(frameBe.buffer);
+              for (let i = 0; i < FRAME_WORDS; i++) {
+                const w = srcView.getUint32(i * 4, true);
+                dstView.setUint32(i * 4, w, false);
+              }
+
+              if (!paused) {
+                latestRawI8 = new Int8Array(frameBe.buffer, 12, DISPLAY_SAMPLES);
+              }
+
+              const nonce = frameBe.subarray(0, 12);
+              const ctAndTag = frameBe.subarray(12, FRAME_BYTES);
+              const pktCnt = dstView.getUint32(8, false);
+
+              try {
+                const ptBuffer = await crypto.subtle.decrypt(
+                  { name: "AES-GCM", iv: nonce, tagLength: 128 },
+                  cryptoKey,
+                  ctAndTag
+                );
+
+                const t1 = performance.now();
+                lastLatencyUs = (t1 - t0) * 1000.0;
+                okCount++;
+                lastPktCnt = pktCnt;
+
+                const ptBeView = new DataView(ptBuffer);
+                const outSamples = new Int8Array(PAYLOAD_BYTES);
+                const outLeView = new DataView(outSamples.buffer);
+
+                let minV = 127, maxV = -128;
+                for (let i = 0; i < PAYLOAD_WORDS; i++) {
+                  const w = ptBeView.getUint32(i * 4, false);
+                  outLeView.setUint32(i * 4, w, true);
+                }
+
+                for (let i = 0; i < DISPLAY_SAMPLES; i++) {
+                  const v = outSamples[i];
+                  if (v < minV) minV = v;
+                  if (v > maxV) maxV = v;
+                }
+                lastRangeStr = `${minV} .. +${maxV}`;
+
+                if (!paused) {
+                  latestDecI8 = outSamples.subarray(0, DISPLAY_SAMPLES);
+                }
+              } catch (err) {
+                failCount++;
+                lastPktCnt = `${pktCnt} (TAG FAIL)`;
+              }
+            }
+
+            function appendBuffer(a, b) {
+              const merged = new Uint8Array(a.length + b.length);
+              merged.set(a, 0);
+              merged.set(b, a.length);
+              return merged;
+            }
+
+            let processing = false;
+            async function drainQueue() {
+              if (processing) return;
+              processing = true;
+              try {
+                while (streamBuffer.length >= FRAME_BYTES) {
+                  if (okCount === 0 && failCount === 0 && streamBuffer.length >= FRAME_BYTES + 12) {
+                    const syncOff = findPacketOffset(streamBuffer);
+                    if (syncOff > 0) {
+                      streamBuffer = streamBuffer.subarray(syncOff);
+                      continue;
+                    }
+                  }
+                  if (streamBuffer.length > FRAME_BYTES * 6) {
+                    const keepFrames = 2;
+                    const dropBytes = Math.floor((streamBuffer.length - FRAME_BYTES * keepFrames) / FRAME_BYTES) * FRAME_BYTES;
+                    streamBuffer = streamBuffer.subarray(dropBytes);
+                  }
+
+                  const packet = streamBuffer.slice(0, FRAME_BYTES);
+                  streamBuffer = streamBuffer.subarray(FRAME_BYTES);
+                  await processFrame(packet);
+                }
+              } finally {
+                processing = false;
+              }
+            }
+
+            function drawScope(canvas, samples, strokeColor) {
+              const dpr = window.devicePixelRatio || 1;
+              const rect = canvas.getBoundingClientRect();
+              if (canvas.width !== Math.floor(rect.width * dpr) || canvas.height !== Math.floor(rect.height * dpr)) {
+                canvas.width = Math.floor(rect.width * dpr);
+                canvas.height = Math.floor(rect.height * dpr);
+              }
+
+              const ctx = canvas.getContext("2d");
+              const w = canvas.width;
+              const h = canvas.height;
+
+              ctx.clearRect(0, 0, w, h);
+
+              ctx.strokeStyle = "#172030";
+              ctx.lineWidth = 1;
+              for (let gx = 1; gx < 8; gx++) {
+                const x = (w / 8) * gx;
+                ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
+              }
+              for (let gy = 1; gy < 4; gy++) {
+                const y = (h / 4) * gy;
+                ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+              }
+
+              ctx.strokeStyle = "#2b3b54";
+              ctx.beginPath(); ctx.moveTo(0, h / 2); ctx.lineTo(w, h / 2); ctx.stroke();
+
+              ctx.strokeStyle = strokeColor;
+              ctx.lineWidth = 1.6 * dpr;
+              ctx.beginPath();
+              const n = samples.length;
+              const pad = 12 * dpr;
+              const usableH = h - pad * 2;
+              for (let i = 0; i < n; i++) {
+                const x = (i / (n - 1)) * w;
+                const norm = (samples[i] + 128) / 255.0;
+                const y = h - pad - norm * usableH;
+                if (i === 0) ctx.moveTo(x, y);
+                else ctx.lineTo(x, y);
+              }
+              ctx.stroke();
+            }
+
+            function renderLoop() {
+              drawScope(document.getElementById("canvasRaw"), latestRawI8, "#f59e0b");
+              drawScope(document.getElementById("canvasDec"), latestDecI8, "#22c55e");
+
+              const now = performance.now();
+              if (now - lastTickTime >= 500) {
+                const dtSec = (now - lastTickTime) / 1000.0;
+                const mbps = (bytesSinceTick * 8) / (dtSec * 1e6);
+                document.getElementById("statMbps").textContent = `${mbps.toFixed(2)} Mbps`;
+                bytesSinceTick = 0;
+                lastTickTime = now;
+              }
+
+              document.getElementById("statPkt").textContent = lastPktCnt;
+              document.getElementById("statOk").textContent = okCount.toLocaleString();
+              document.getElementById("statFail").textContent = failCount.toLocaleString();
+              document.getElementById("statLat").textContent = `${lastLatencyUs.toFixed(1)} µs`;
+              document.getElementById("statRange").textContent = lastRangeStr;
+
+              requestAnimationFrame(renderLoop);
+            }
+            requestAnimationFrame(renderLoop);
+
+            document.getElementById("btnConnect").addEventListener("click", async () => {
+              if (!window.crypto || !window.crypto.subtle) {
+                alert("WebCrypto is disabled on file:// URLs. Open via http://localhost:8080 (python -m http.server 8080).");
+                return;
+              }
+
+              try {
+                const keyBytes = hexToBytes(document.getElementById("aesKeyHex").value);
+                cryptoKey = await crypto.subtle.importKey("raw", keyBytes, { name: "AES-GCM" }, false, ["decrypt"]);
+              } catch (e) {
+                alert("Key Error: " + e.message);
+                return;
+              }
+
+              const url = normalizeWsUrl(document.getElementById("wsUrl").value);
+              okCount = 0;
+              failCount = 0;
+              bytesSinceTick = 0;
+              streamBuffer = new Uint8Array(0);
+
+              ws = new WebSocket(url);
+              ws.binaryType = "arraybuffer";
+
+              ws.onopen = () => {
+                document.getElementById("btnConnect").style.display = "none";
+                document.getElementById("btnDisconnect").style.display = "inline-block";
+              };
+
+              ws.onmessage = async (ev) => {
+                let ab = null;
+                if (ev.data instanceof ArrayBuffer) {
+                  ab = ev.data;
+                } else if (ev.data instanceof Blob) {
+                  ab = await ev.data.arrayBuffer();
+                }
+                if (ab) {
+                  const chunk = new Uint8Array(ab);
+                  bytesSinceTick += chunk.length;
+                  streamBuffer = appendBuffer(streamBuffer, chunk);
+                  drainQueue();
+                }
+              };
+
+              ws.onerror = () => {
+                alert(`WebSocket connection error on ${url}. Ensure adc_to_dma is running and port is reachable.`);
+              };
+
+              ws.onclose = () => {
+                document.getElementById("btnConnect").style.display = "inline-block";
+                document.getElementById("btnDisconnect").style.display = "none";
+              };
+            });
+
+            document.getElementById("btnDisconnect").addEventListener("click", () => {
+              if (ws) ws.close();
+            });
+
+            document.getElementById("btnPause").addEventListener("click", (e) => {
+              paused = !paused;
+              e.target.textContent = paused ? "Resume" : "Freeze";
+            });
+          </script>
+    </body>
+</html>
